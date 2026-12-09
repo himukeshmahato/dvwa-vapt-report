@@ -1,0 +1,282 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\titleformat{\section}{\Large\bfseries}{}{0pt}{}
+\titleformat{\subsection}{\large\bfseries}{}{0pt}{}
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+\begin{document}
+
+% ---------- COVER ----------
+\begin{center}
+{\LARGE\bfseries Web Application VAPT Report}\\[6pt]
+{\large DVWA Mini --- Lab Assessment}\\[18pt]
+\rule{\textwidth}{1pt}\\[10pt]
+\end{center}
+\begin{tabular}{ll}
+Prepared by: & Mukesh Kumar Mahato \\
+Date: & 9 December 2026 \\
+Target URL: & \texttt{http://localhost/dvwa-mini/} \\
+Environment: & Local XAMPP (Apache / PHP / MySQL) --- Security Level: Low \\
+Assessment Type: & Beginner Web Application Vulnerability Assessment \\
+& and Penetration Test (Lab) \\
+\end{tabular}
+
+\vspace{12pt}
+\begin{tcolorbox}[colback=white,colframe=black,breakable]
+Please read this first.
+
+I tested Bugs 1 to 3 live on 9 December 2026, 22:34--22:37, in DVWA Mini on my own computer: SQL Injection showed all 5 users. Reflected XSS worked (see Finding 2 for one small problem with the alert box). Command Injection showed the Windows username \texttt{desktop-01cps0f\textbackslash user}. I was already logged in as \texttt{admin}, the database showed ``Database dvwa\_mini ready'', DVWA Security was at Low.
+
+About the screenshots: All 8 screenshots are real photos. I took them myself on 9 December 2026, at 22:58 to 23:07. I added a red box around the payload and a red box around the result, just like the lab asks for. Screenshots 7 and 8 are cut from one Burp Suite photo, so each one shows only the part you need. The session cookie value in Screenshot 7 is hidden with a black bar, so no one can use it.
+
+Bug 4 is checked too: at Low security, the \texttt{/index.php} page sent only 11 headers. All six safety headers I checked were missing (see Finding 4). I left the lab at Low security. I tested only on my own computer. I did not test any public website.
+\end{tcolorbox}
+
+\vspace{8pt}
+Warning: DVWA Mini is made to be weak on purpose, so we can learn. Please run it only on \texttt{localhost} / \texttt{127.0.0.1}. Never put it on a public web server.
+
+\newpage
+% ---------- EXEC SUMMARY ----------
+\section{Executive Summary}
+I tested DVWA Mini by hand on my own computer. It runs on XAMPP at \texttt{http://localhost/dvwa-mini/}. DVWA Security was set to Low.
+
+I tested four common web bugs. I used a web browser and Burp Suite Community Edition. I checked the CVSS v3.1 scores with the FIRST CVSS v3.1 calculator. The scores are 9.8 Critical, 6.1 Medium, and 3.7 Low.
+
+I found 4 bugs in total: 2 Critical, 1 Medium, and 1 Low. Please fix the two Critical bugs first. They are SQL Injection and OS Command Injection. An attacker can use them to steal data or run commands on the computer.
+
+\subsection{Summary of Findings}
+\begin{center}
+\begin{tabular}{cll}
+\toprule
+Severity & Count & Findings \\
+\midrule
+Critical & 2 & SQL Injection (SQLi), OS Command Injection \\
+Medium & 1 & Reflected Cross-Site Scripting (XSS) \\
+Low & 1 & Missing HTTP Security Headers \\
+\midrule
+Total & 4 & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Scope and Method}
+\begin{itemize}[leftmargin=18pt]
+\item Target: \texttt{http://localhost/dvwa-mini/}, XAMPP on Windows, DVWA Security Low.
+\item Login: \texttt{admin} / \texttt{password} (default lab credentials).
+\item Method: I tested by hand in the browser. I tried one payload for each bug. I wrote down the result exactly as I saw it on the screen. The lab asks for two screenshots for each bug. The browser took those screenshots for Bugs 1 and 3, and the payload screenshot for Bug 2 (see Finding 2).
+\item Out of scope: No public website. No other app. No auto scanner.
+\end{itemize}
+
+\newpage
+% ---------- FINDING 1 ----------
+\section{Finding 1: SQL Injection on User ID Parameter}
+Severity \& CVSS v3.1: Critical --- 9.8 (\texttt{CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H})\\
+Affected Endpoint: \texttt{/vulnerabilities/sqli/?id=}
+
+\subsection{What Happened}
+The app puts what you type straight into the database question. It does not check it first. So I can type a trick and get all the users from the \texttt{users} table.
+
+\subsection{Steps to Reproduce}
+\begin{enumerate}[leftmargin=18pt]
+\item Log in to DVWA Mini (\texttt{admin} / \texttt{password}) and confirm DVWA Security is set to Low.
+\item Navigate to \texttt{/vulnerabilities/sqli/}.
+\item Enter the payload \texttt{' OR '1'='1} into the User ID input box and click Submit.
+\item You will see all the users in the database, not just one user.
+\end{enumerate}
+
+\subsection{Verified Proof --- 9 December 2026}
+The payload showed all five users in the database. This is exactly what I saw on the screen:
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+ID & Name & Username \\
+\midrule
+1 & Admin User & admin \\
+2 & Gordon Brown & gordonb \\
+3 & Hack Me & 1337 \\
+4 & Pablo Picasso & pablo \\
+5 & Bob Smith & smithy \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent\includegraphics[width=\textwidth]{screenshots/01-sqli-attack.png}\\
+Screenshot 1 (The Attack): payload \texttt{' OR '1'='1} inside the User ID box, in the red box.\\[4pt]
+\noindent\includegraphics[width=\textwidth]{screenshots/02-sqli-proof.png}\\
+Screenshot 2 (The Proof): the five dumped user accounts, in the red box.
+
+\subsection{How to Fix}
+Use Prepared Statements (PDO or \texttt{mysqli}). Then what the user types is just data. It is not code. So the trick will not work.
+\begin{tcolorbox}[colback=white,colframe=black,breakable]
+\begin{verbatim}
+$stmt = $pdo->prepare('SELECT user_id, first_name,
+  last_name, user FROM users WHERE user_id = :id');
+$stmt->execute(['id' => (int) $_GET['id']]);
+$rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+\end{verbatim}
+\end{tcolorbox}
+
+\newpage
+% ---------- FINDING 2 ----------
+\section{Finding 2: Reflected Cross-Site Scripting (XSS)}
+Severity \& CVSS v3.1: Medium --- 6.1 (\texttt{CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N})\\
+Affected Endpoint: \texttt{/vulnerabilities/xss\_r/?name=}
+
+\subsection{What Happened}
+The app shows what you type straight back on the page. It does not clean it first. So an attacker can make a bad link. If a victim clicks it, bad JavaScript runs in the victim's browser.
+
+\subsection{Steps to Reproduce}
+\begin{enumerate}[leftmargin=18pt]
+\item Navigate to \texttt{/vulnerabilities/xss\_r/}.
+\item Enter \texttt{<script>alert('XSS')</script>} into the What's your name? field and click Submit.
+\item The browser will run the script. You will see an \texttt{XSS} alert box.
+\end{enumerate}
+
+\subsection{Verified Proof --- 9 December 2026}
+The script did run. Screenshot 2 is the real proof. It is a real photo I took myself. It shows the alert box. The box says localhost says XSS. I took it on 9 December 2026 at 22:59.
+
+\noindent\includegraphics[width=\textwidth]{screenshots/03-xss-attack.png}\\
+Screenshot 1 (The Attack): payload \texttt{<script>alert('XSS')</script>} inside the name box, in the red box.\\[4pt]
+\noindent\includegraphics[width=\textwidth]{screenshots/04-xss-proof.png}\\
+Screenshot 2 (The Proof): the real alert box. It says localhost says XSS, in the red box.
+
+\subsection{How to Fix}
+Clean what the user types with \texttt{htmlspecialchars()} before you show it on the page. Also use a strict \texttt{Content-Security-Policy} header.
+\begin{tcolorbox}[colback=white,colframe=black,breakable]
+\begin{verbatim}
+echo '<pre>Hello ' . htmlspecialchars($_GET['name'],
+  ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</pre>';
+\end{verbatim}
+\end{tcolorbox}
+
+\newpage
+% ---------- FINDING 3 ----------
+\section{Finding 3: OS Command Injection}
+Severity \& CVSS v3.1: Critical --- 9.8 (\texttt{CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H})\\
+Affected Endpoint: \texttt{/vulnerabilities/exec/}
+
+\subsection{What Happened}
+The app takes what you type and gives it straight to the computer to run. It uses \texttt{shell\_exec()}. It does not check it first. If you add \texttt{\&} on Windows or \texttt{;} on Linux, you can run any command on the computer.
+
+\subsection{Steps to Reproduce}
+\begin{enumerate}[leftmargin=18pt]
+\item Navigate to \texttt{/vulnerabilities/exec/}.
+\item Enter \texttt{127.0.0.1 \& whoami} (Windows XAMPP) or \texttt{127.0.0.1; whoami} (Linux/macOS XAMPP) into the Enter an IP address field.
+\item Click Submit. The server will run \texttt{whoami}. You will see the computer username under the ping output.
+\end{enumerate}
+
+\subsection{Verified Proof --- 9 December 2026}
+This is the exact output I saw on the screen after I sent \texttt{127.0.0.1 \& whoami}:
+\begin{tcolorbox}[colback=white,colframe=black,breakable]
+\begin{verbatim}
+Pinging 127.0.0.1 with 32 bytes of data:
+Reply from 127.0.0.1: bytes=32 time<1ms TTL=128
+Reply from 127.0.0.1: bytes=32 time<1ms TTL=128
+Ping statistics for 127.0.0.1:
+  Packets: Sent = 2, Received = 2, Lost = 0 (0% loss),
+  Approximate round trip times in milli-seconds:
+    Minimum = 0ms, Maximum = 0ms, Average = 0ms
+desktop-01cps0f\user
+\end{verbatim}
+\end{tcolorbox}
+The username from \texttt{whoami} is \texttt{desktop-01cps0f\textbackslash user}, This shows I could run any command on the Windows computer.
+
+\noindent\includegraphics[width=\textwidth]{screenshots/05-exec-attack.png}\\
+Screenshot 1 (The Attack): payload \texttt{127.0.0.1 \& whoami} inside the IP input box, in the red box.\\[4pt]
+\noindent\includegraphics[width=\textwidth]{screenshots/06-exec-proof.png}\\
+Screenshot 2 (The Proof): ping output plus the \texttt{whoami} username, in the red box.
+
+\subsection{How to Fix}
+Try not to run computer commands with user input at all. If you really must, please check the input first. Only allow a real IP address (\texttt{FILTER\_VALIDATE\_IP}). And clean it with \texttt{escapeshellarg()}.
+\begin{tcolorbox}[colback=white,colframe=black,breakable]
+\begin{verbatim}
+if (filter_var($target, FILTER_VALIDATE_IP)) {
+    $output = shell_exec('ping -c 2 '
+      . escapeshellarg($target));
+}
+\end{verbatim}
+\end{tcolorbox}
+
+\newpage
+% ---------- FINDING 4 ----------
+\section{Finding 4: Missing HTTP Security Headers}
+Severity \& CVSS v3.1: Low --- 3.7 (\texttt{CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:N})\\
+Affected Endpoint: All application pages (e.g.\ \texttt{/index.php})
+
+\subsection{What Happened}
+The app does not send safety headers. These are \texttt{X-Frame-Options}, \texttt{Content-Security-Policy}, and \texttt{X-Content-Type-Options}. Browsers need these headers to stay safe. Without them, bad sites can trick the browser more easily.
+
+\subsection{Steps to Reproduce}
+\begin{enumerate}[leftmargin=18pt]
+\item Configure your browser to proxy traffic through Burp Suite Community Edition.
+\item Browse to \texttt{http://localhost/dvwa-mini/index.php}.
+\item In Burp Suite, open Target -\textgreater{} Site map, select the \texttt{GET /dvwa-mini/index.php} request, and look at the Request and Response panes.
+\item Check that \texttt{X-Frame-Options}, \texttt{Content-Security-Policy}, and \texttt{X-Content-Type-Options} are not there. Also check \texttt{Strict-Transport-Security}, \texttt{Referrer-Policy}, and \texttt{Permissions-Policy}.
+\end{enumerate}
+
+\subsection{Verified Proof --- 9 December 2026}
+Confirmed at Low security. I checked the headers twice. First I read them in the browser at 16:56 GMT. Then I checked them again in Burp Suite Community Edition at 23:07 Nepal time. The answer to \texttt{GET /dvwa-mini/index.php} (dated Wed, 09 Dec 2026 17:22:21 GMT) had the same 11 headers. All six safety headers I checked were missing:
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Header & Low security \\
+\midrule
+X-Frame-Options & missing \\
+Content-Security-Policy & missing \\
+X-Content-Type-Options & missing \\
+Strict-Transport-Security & missing \\
+Referrer-Policy & missing \\
+Permissions-Policy & missing \\
+\bottomrule
+\end{tabular}
+\end{center}
+Here is the full list of headers I saw in Burp Suite: \texttt{cache-control: no-store, no-cache, must-revalidate}; \texttt{connection: Keep-Alive}; \texttt{content-length: 4270}; \texttt{content-type: text/html; charset=UTF-8}; \texttt{date: Wed, 09 Dec 2026 17:22:21 GMT}; \texttt{expires: Thu, 19 Nov 1981 08:52:00 GMT}; \texttt{keep-alive: timeout=5, max=99}; \texttt{pragma: no-cache}; \texttt{server: Apache/2.4.71 (Win64) OpenSSL/3.5.9 PHP/8.3.37}; \texttt{x-powered-by: PHP/8.3.37}; \texttt{x-xss-protection: 0}. The only safety header there was \texttt{x-xss-protection: 0}. That one turns off the browser's XSS filter. That is not good. In Burp Suite the lab is shown as \texttt{192.168.1.3}. That is the same XAMPP computer, on my home network. It is not a public server.
+
+How it was read: I read the headers in Burp Suite Community Edition. Screenshot 7 is the request. Screenshot 8 is the response. Both are cut from the same Burp Suite photo I took on 9 December 2026 at 23:07. I hid the session cookie value in Screenshot 7 with a black bar, so no one can use it.
+
+High security comparison: I could not read the High header list in the same way. At High, the XSS test is shown as plain text, not run as code. And command injection is blocked. It says ``ERROR: You have entered an invalid IP address.'' The DVWA Security page itself says High has ``CSP, X-Frame-Options, etc.'' I put the lab back to Low after that. It said ``Security level updated to LOW.''
+
+\noindent\includegraphics[width=\textwidth]{screenshots/07-headers-request.png}\\
+Screenshot 1 (The Request): GET request to \texttt{/dvwa-mini/index.php} in Burp Suite, in the red box. This is cut from my Burp Suite photo.\\[4pt]
+\noindent\includegraphics[width=\textwidth]{screenshots/08-headers-proof.png}\\
+Screenshot 2 (The Proof): response headers at Low, in the red box. The six safety headers are not in this list. This is cut from the same Burp Suite photo.
+
+\subsection{How to Fix}
+Please set Apache (\texttt{.htaccess} or \texttt{httpd.conf}) or PHP to send these safety headers with every page.
+\begin{tcolorbox}[colback=white,colframe=black,breakable]
+\begin{verbatim}
+header('X-Frame-Options: DENY');
+header("Content-Security-Policy: default-src 'self'");
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: no-referrer');
+\end{verbatim}
+\end{tcolorbox}
+Tip from the lab: after this, please change DVWA Security to High. Then you can see what a safer page looks like.
+
+\newpage
+% ---------- CONCLUSION ----------
+\section{Conclusion \& Remediation Priority}
+\begin{itemize}[leftmargin=18pt]
+\item Priority 1 --- Fix Immediately (Critical): Please fix OS Command Injection (\texttt{/vulnerabilities/exec/}) and SQL Injection (\texttt{/vulnerabilities/sqli/}) first. Only allow a real IP address (\texttt{FILTER\_VALIDATE\_IP}). And use prepared statements. An attacker can use these two bugs to take over the whole computer or the whole database.
+\item Priority 2 --- Fix Next (Medium): Please clean all user input in \texttt{/vulnerabilities/xss\_r/} with \texttt{htmlspecialchars()}. Then bad scripts cannot run in the browser, and no one can steal a session this way.
+\item Priority 3 --- Hardening (Low): Please add \texttt{Content-Security-Policy}, \texttt{X-Frame-Options}, and \texttt{X-Content-Type-Options} to all pages in Apache/PHP. This gives the whole app one more layer of safety.
+\end{itemize}
+
+\vspace{10pt}
+Disclaimer: I tested only on my own computer, in a closed lab, to learn. I tested only \texttt{http://localhost/dvwa-mini/}. I did not test any public system.
+
+\end{document}
